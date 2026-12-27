@@ -1,0 +1,10 @@
+[package]
+name = "si-senortn/spatial-grid"
+description = "Sparse spatial hash grid for fast nearby-object queries"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+# Only these paths are uploaded by `wally publish`
+include = ["src", "src/**", "default.project.json", "wally.toml", "LICENSE"]
+
+[dependencies]

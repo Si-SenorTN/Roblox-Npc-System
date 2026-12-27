@@ -135,4 +135,12 @@ export type NpcRecord = {
 	Destroy: (self: NpcRecord) -> (),
 }
 
+-- Anything that keeps track of where NPCs are, see NpcService.setSpatialIndex.
+-- A SpatialGrid from si-senortn/spatial-grid fits as it is.
+export type SpatialIndex = {
+	Insert: (self: any, record: NpcRecord, position: Vector3) -> (),
+	Move: (self: any, record: NpcRecord, position: Vector3) -> (),
+	Remove: (self: any, record: NpcRecord) -> (),
+}
+
 return nil

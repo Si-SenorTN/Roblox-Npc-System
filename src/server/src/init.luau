@@ -14,6 +14,7 @@ export type NpcRecord = Types.NpcRecord
 export type NpcConfig = Types.NpcConfig
 export type ResolvedNpcConfig = Types.ResolvedNpcConfig
 export type CustomData = Types.CustomData
+export type SpatialIndex = Types.SpatialIndex
 
 type Internal = NpcRecord.Internal
 
@@ -33,6 +34,8 @@ local indexOf: { [Internal]: number } = {}
 local recordsById: { [number]: NpcRecord } = {}
 local internalsById: { [number]: Internal } = {}
 local lastId = 0
+-- Kept in step with every NPC's position, see NpcService.setSpatialIndex
+local spatialIndex: SpatialIndex? = nil
 
 local batch: NpcRecord.FrameBatch = {
 	movedParts = {},
@@ -69,8 +72,22 @@ local function onDestroyed(internal: Internal)
 	internals[lastIndex] = nil
 	indexOf[internal] = nil
 
+	local spatial = spatialIndex
+	if spatial then
+		spatial:Remove(recordsById[internal.Id])
+	end
 	recordsById[internal.Id] = nil
 	internalsById[internal.Id] = nil
+end
+
+local function onMoved(internal: Internal)
+	local index = spatialIndex
+	if index then
+		local record = recordsById[internal.Id]
+		if record then
+			index:Move(record, internal.Position)
+		end
+	end
 end
 
 local function onPlayerReady(player: Player)
@@ -156,6 +173,7 @@ function NpcService.start()
 	context = {
 		hitboxes = instances.hitboxes,
 		onDestroyed = onDestroyed,
+		onMoved = onMoved,
 	}
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -184,12 +202,43 @@ function NpcService.create(template: Model, config: NpcConfig?): NpcRecord
 	indexOf[internal] = #internals
 	recordsById[id] = record
 	internalsById[id] = internal
+	local index = spatialIndex
+	if index then
+		index:Insert(record, internal.Position)
+	end
 
 	for _, player in Network.getReadyPlayers() do
 		NpcRecord.writeSpawn(internal, player)
 	end
 
 	return record
+end
+
+-- Keeps `index` in step with where every NPC is: Insert when one is created,
+-- Move right after its position changes, Remove when it's destroyed. NPCs that
+-- already exist are inserted right away, and taken out of the index this
+-- replaces. nil stops tracking. Dead NPCs stay in the index until they're
+-- destroyed, so filter on IsDead when that matters.
+--
+-- The index holds NpcRecords. Other things (players, buildings) can share it,
+-- the service only touches its own records.
+function NpcService.setSpatialIndex(index: SpatialIndex?)
+	assert(index == nil or typeof(index) == "table", "index must be a table or nil")
+	local previous = spatialIndex
+	if index == previous then
+		return
+	end
+	spatialIndex = index
+
+	for _, internal in internals do
+		local record = recordsById[internal.Id]
+		if previous then
+			previous:Remove(record)
+		end
+		if index then
+			index:Insert(record, internal.Position)
+		end
+	end
 end
 
 function NpcService.getRecord(id: number): NpcRecord?

@@ -7,6 +7,9 @@
 				"$path": "src/client/Packages",
 				"NpcController": {
 					"$path": "src/client"
+				},
+				"SpatialGrid": {
+					"$path": "src/spatial-grid"
 				}
 			}
 		},

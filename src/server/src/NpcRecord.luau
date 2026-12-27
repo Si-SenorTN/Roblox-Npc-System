@@ -13,6 +13,8 @@ type ResolvedNpcConfig = Types.ResolvedNpcConfig
 export type Context = {
 	hitboxes: Camera,
 	onDestroyed: (Internal) -> (),
+	-- Called right after an NPC's position changes
+	onMoved: (Internal) -> (),
 }
 
 -- Filled while the service updates every record in one frame.
@@ -135,9 +137,13 @@ local function setTransform(self: Internal, position: Vector3, heading: number):
 	if position == self.Position and heading == self.Heading then
 		return false
 	end
+	local moved = position ~= self.Position
 	self.Position = position
 	self.Heading = heading
 	self.CFrame = CFrame.new(position) * CFrame.Angles(0, heading, 0)
+	if moved then
+		self._context.onMoved(self)
+	end
 	return true
 end
 

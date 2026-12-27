@@ -1,13 +1,19 @@
 --!strict
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local NpcService = require(ServerScriptService.ServerPackages.NpcService)
+local SpatialGrid = require(ReplicatedStorage.Packages.SpatialGrid)
 
 local NPC_COUNT = 500
 local AREA = 500
 
 NpcService.start()
+
+-- Every NPC is kept in this grid by the service
+local grid: SpatialGrid.SpatialGrid<NpcService.NpcRecord> = SpatialGrid.new({ CellSize = 50 })
+NpcService.setSpatialIndex(grid)
 
 local template =
 	Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
@@ -54,6 +60,29 @@ task.spawn(function()
 		if npc and not npc.IsDead then
 			npc:Teleport(CFrame.new(if far then Vector3.new(0, 5, 20) else Vector3.new(900, 5, 900)))
 			far = not far
+		end
+	end
+end)
+
+-- Compare the grid against checking every NPC, to catch it falling out of step
+task.spawn(function()
+	local nearby: { NpcService.NpcRecord } = {}
+	while true do
+		task.wait(5)
+		local center = randomPoint()
+		local radius = 150
+		local expected = 0
+		for _, npc in NpcService.getRecords() do
+			local offset = (npc.Position - center) * Vector3.new(1, 0, 1)
+			if offset.Magnitude <= radius then
+				expected += 1
+			end
+		end
+		local _, count = grid:QueryRadius(center, radius, nearby)
+		if count == expected then
+			print(`[test] spatial index ok: {count} NPCs within {radius} studs, {grid:Count()} tracked`)
+		else
+			warn(`[test] spatial index is off: grid found {count}, expected {expected}`)
 		end
 	end
 end)
